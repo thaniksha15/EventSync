@@ -1,0 +1,92 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EventSync - Attendance History</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #F8F4FF;
+            color: #30204F;
+            padding: 25px;
+        }
+        .container {
+            max-width: 1100px;
+            margin: 30px auto;
+            background: white;
+            padding: 30px;
+            border-radius: 18px;
+            border: 1px solid #E8DDFB;
+        }
+        h1 { color: #7541E8; }
+        p { color: #817493; }
+        .table-wrap { overflow-x: auto; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 25px;
+            min-width: 650px;
+        }
+        th, td {
+            padding: 15px;
+            text-align: left;
+            border-bottom: 1px solid #E8DDFB;
+        }
+        th { background: #EDE4FF; }
+        .status { color: #168044; font-weight: bold; }
+        a {
+            display: inline-block;
+            margin-top: 20px;
+            padding: 12px 20px;
+            background: #7541E8;
+            color: white;
+            text-decoration: none;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>EventSync.</h1>
+    <h2>Attendance History</h2>
+    <p>View all recorded workshop attendance.</p>
+
+    {% if records %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>S.No</th>
+                    <th>Participant</th>
+                    <th>Email</th>
+                    <th>Event</th>
+                    <th>Method</th>
+                    <th>Date & Time</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for record in records %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td>{{ record.participant.name }}</td>
+                    <td>{{ record.participant.email }}</td>
+                    <td>{{ record.participant.event.title }}</td>
+                    <td>{{ record.method }}</td>
+                    <td>{{ record.checked_in_at.strftime('%d %b %Y, %I:%M %p') }}</td>
+                    <td class="status">Checked In</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <p>No attendance records available.</p>
+    {% endif %}
+
+    <a href="/">← Back to Dashboard</a>
+</div>
+</body>
+</html>

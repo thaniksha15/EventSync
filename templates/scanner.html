@@ -1,0 +1,395 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EventSync - QR Scanner</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background:
+                radial-gradient(ellipse at 8% 8%, #D4B5FF 0%, transparent 32%),
+                radial-gradient(ellipse at 88% 12%, #E2C5FF 0%, transparent 34%),
+                radial-gradient(ellipse at 45% 40%, #DCC5FF 0%, transparent 38%),
+                radial-gradient(ellipse at 10% 75%, #E6CEFF 0%, transparent 32%),
+                radial-gradient(ellipse at 90% 88%, #D6B9FF 0%, transparent 34%),
+                linear-gradient(135deg, #F1E5FF, #E8D7FF, #F9F3FF);
+            background-attachment: fixed;
+            color: #30204F;
+            min-height: 100vh;
+            padding: 30px 15px;
+        }
+
+        .scanner-box {
+            max-width: 700px;
+            width: 95%;
+            margin: 25px auto;
+            padding: 40px;
+            background: rgba(255,255,255,0.95);
+            border: 1px solid #E8DDFB;
+            border-radius: 22px;
+            box-shadow: 0 12px 35px rgba(65,42,110,0.12);
+            text-align: center;
+        }
+
+        .logo {
+            font-size: 30px;
+            font-weight: 900;
+            color: #30204F;
+            margin-bottom: 25px;
+        }
+
+        .logo span {
+            color: #7541E8;
+        }
+
+        h1 {
+            font-size: 30px;
+            margin-bottom: 12px;
+            color: #452477;
+        }
+
+        .description {
+            color: #817493;
+            font-size: 15px;
+            line-height: 1.7;
+            margin-bottom: 25px;
+        }
+
+        .camera-heading {
+            font-size: 18px;
+            margin-bottom: 15px;
+        }
+
+        #reader {
+            width: 100%;
+            min-height: 250px;
+            margin: 15px auto 20px;
+            border: 2px dashed #B99AFF;
+            border-radius: 15px;
+            overflow: hidden;
+            background: #FDFCFF;
+        }
+
+        #reader video {
+            border-radius: 12px;
+            object-fit: cover;
+        }
+
+        #result {
+            display: none;
+            padding: 16px;
+            border-radius: 12px;
+            margin-top: 20px;
+            font-size: 15px;
+            font-weight: bold;
+            line-height: 1.6;
+        }
+
+        #status {
+            color: #817493;
+            font-size: 14px;
+            margin: 15px 0;
+            line-height: 1.6;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+
+        button {
+            border: 1px solid #D8C4FF;
+            border-radius: 12px;
+            padding: 14px 25px;
+            background: linear-gradient(135deg, #B99AFF, #9050DF);
+            color: white;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .stop-button {
+            background: linear-gradient(135deg, #F2B9DC, #D879B5);
+            border-color: #F5C4E2;
+            color: #63264F;
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-top: 25px;
+            color: #7541E8;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .info {
+            background: #F0E9FF;
+            border: 1px solid #E2D2FF;
+            border-radius: 12px;
+            padding: 14px;
+            color: #66518A;
+            font-size: 13px;
+            line-height: 1.6;
+            margin-top: 20px;
+        }
+
+        @media(max-width: 500px) {
+            .scanner-box {
+                padding: 22px 15px;
+            }
+
+            h1 {
+                font-size: 25px;
+            }
+
+            button {
+                width: 100%;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="scanner-box">
+
+    <div class="logo">
+        Event<span>Sync.</span>
+    </div>
+
+    <h1>QR Code Scanner</h1>
+
+    <p class="description">
+        Scan the participant's QR code to verify
+        and record workshop attendance.
+    </p>
+
+    <h3 class="camera-heading">Live Camera Preview</h3>
+
+    <div id="reader"></div>
+
+    <p id="status">
+        Click Start Camera to activate the scanner.
+    </p>
+
+    <div class="controls">
+
+        <button id="startButton" onclick="startScanner()">
+            Start Camera
+        </button>
+
+        <button id="stopButton" class="stop-button"
+                onclick="stopScanner()" disabled>
+            Stop Scanning
+        </button>
+
+    </div>
+
+    <div id="result"></div>
+
+    <div class="info">
+        <strong>Important:</strong>
+        Allow camera permission when your browser asks.
+        QR codes are valid for 5 minutes after generation.
+    </div>
+
+    <a class="back-link" href="/">
+        &#8592; Back to Dashboard
+    </a>
+
+</div>
+
+<script>
+    const resultBox = document.getElementById("result");
+    const statusText = document.getElementById("status");
+    const startButton = document.getElementById("startButton");
+    const stopButton = document.getElementById("stopButton");
+
+    let scanner = null;
+    let scanning = false;
+    let processing = false;
+
+    function showResult(message, success) {
+        resultBox.style.display = "block";
+        resultBox.textContent = message;
+
+        resultBox.style.background = success
+            ? "#E9F9EF" : "#FFF0F0";
+
+        resultBox.style.color = success
+            ? "#168044" : "#D43F3F";
+    }
+
+    async function startScanner() {
+        if (scanning) return;
+
+        resultBox.style.display = "none";
+        statusText.textContent = "Checking camera availability...";
+        startButton.disabled = true;
+
+        try {
+            if (typeof Html5Qrcode === "undefined") {
+                throw new Error(
+                    "QR scanner library could not load. Check your internet connection."
+                );
+            }
+
+            const cameras = await Html5Qrcode.getCameras();
+
+            if (!cameras || cameras.length === 0) {
+                throw new Error("No camera found.");
+            }
+
+            let cameraId = cameras[0].id;
+
+            const backCamera = cameras.find(camera =>
+                /back|rear|environment/i.test(camera.label)
+            );
+
+            if (backCamera) {
+                cameraId = backCamera.id;
+            }
+
+            scanner = new Html5Qrcode("reader");
+
+            await scanner.start(
+                cameraId,
+                {
+                    fps: 10,
+                    qrbox: {
+                        width: 230,
+                        height: 230
+                    },
+                    aspectRatio: 1.0
+                },
+                onScanSuccess,
+                function () {}
+            );
+
+            scanning = true;
+
+            statusText.textContent =
+                "Camera started! Place the QR code inside the scanning area.";
+
+            stopButton.disabled = false;
+
+        } catch (error) {
+            console.error("Camera error:", error);
+
+            statusText.textContent =
+                error.message || "Unable to start camera.";
+
+            showResult(
+                "Camera could not start. Allow camera access and try again.",
+                false
+            );
+
+            startButton.disabled = false;
+        }
+    }
+
+    async function stopScanner() {
+        if (!scanner || !scanning) return;
+
+        try {
+            await scanner.stop();
+            await scanner.clear();
+
+            scanning = false;
+            scanner = null;
+            processing = false;
+
+            statusText.textContent =
+                "Scanner stopped. Click Start Camera to scan again.";
+
+            startButton.disabled = false;
+            stopButton.disabled = true;
+
+        } catch (error) {
+            console.error("Stop error:", error);
+
+            statusText.textContent =
+                "Unable to stop scanner properly.";
+        }
+    }
+
+    async function onScanSuccess(decodedText) {
+        if (processing) return;
+
+        processing = true;
+
+        statusText.textContent =
+            "QR detected! Verifying participant...";
+
+        try {
+            const response = await fetch(
+                "/api/qr-check-in",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        token: decodedText
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            showResult(data.message, data.success);
+
+            if (data.success) {
+                statusText.textContent =
+                    "Attendance recorded successfully!";
+
+                await stopScanner();
+
+            } else {
+                statusText.textContent =
+                    "QR verification failed. You can try another code.";
+
+                processing = false;
+            }
+
+        } catch (error) {
+            console.error("Check-in error:", error);
+
+            showResult(
+                "Unable to process QR code. Please try again.",
+                false
+            );
+
+            processing = false;
+
+            statusText.textContent =
+                "Please try scanning again.";
+        }
+    }
+</script>
+
+</body>
+</html>
